@@ -1,11 +1,12 @@
-// Computes a PR risk score from changed files and records it as a label + comment.
-// Runs on pull_request_target without executing PR code.
+// Requests the code owner's review and posts a risk score comment on each PR.
+// Uses only the GitHub API; never executes PR code.
 import { readFileSync } from 'node:fs';
 
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const number = event.pull_request?.number;
+const owner = 'TerenceCLZhang';
 
 if (!token || !repo || !number) {
   throw new Error('GITHUB_TOKEN, GITHUB_REPOSITORY, and PR number are required');
@@ -28,17 +29,40 @@ async function request(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-async function allFiles(prNumber) {
-  const files = [];
-  for (let page = 1; page <= 10; page += 1) {
-    const batch = await request(`/pulls/${prNumber}/files?per_page=100&page=${page}`);
-    files.push(...batch);
-    if (batch.length < 100) break;
-  }
-  return files;
+const pr = await request(`/pulls/${number}`);
+const fromFork = pr.head?.repo?.full_name !== repo;
+if (fromFork) {
+  console.log('Fork PR: GITHUB_TOKEN is read-only, skipping review request, labels, and comment.');
+  process.exit(0);
 }
 
-const files = await allFiles(number);
+// Request code owner's review on PRs opened by others (GitHub disallows self-review).
+let review = 'skipped (opened by the code owner)';
+const alreadyRequested = (pr.requested_reviewers ?? []).some((user) => user.login === owner);
+if (pr.user?.login === owner) {
+  review = 'skipped (opened by the code owner)';
+} else if (pr.draft) {
+  review = 'pending (draft PR)';
+} else if (alreadyRequested) {
+  review = `already requested from @${owner}`;
+} else {
+  try {
+    await request(`/pulls/${number}/requested_reviewers`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewers: [owner] })
+    });
+    review = `requested from @${owner}`;
+  } catch (error) {
+    review = `could not request from @${owner} (${error.message})`;
+  }
+}
+
+const files = [];
+for (let page = 1; page <= 10; page += 1) {
+  const batch = await request(`/pulls/${number}/files?per_page=100&page=${page}`);
+  files.push(...batch);
+  if (batch.length < 100) break;
+}
 const additions = files.reduce((sum, file) => sum + file.additions, 0);
 const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
 const churn = additions + deletions;
@@ -72,9 +96,6 @@ if (paths.some((path) => path.startsWith('backend/src/'))) {
 if (paths.some((path) => path.startsWith('data/'))) {
   add(10, 'touches live data directory');
 }
-if (event.pull_request.head?.repo?.full_name !== repo) {
-  add(20, 'from a fork');
-}
 
 score = Math.min(score, 100);
 const level = score >= 55 ? 'high' : score >= 25 ? 'medium' : 'low';
@@ -103,11 +124,12 @@ await request(`/issues/${number}/labels`, {
 const marker = '<!-- pr-risk-score -->';
 const body = [
   marker,
-  `## PR risk: ${level} (${score}/100)`,
+  `## PR triage: ${level} risk (${score}/100)`,
   '',
-  reasons.length > 0 ? reasons.map((reason) => `- ${reason}`).join('\n') : '- no risk factors detected',
-  '',
-  `Changed files: ${files.length} (+${additions} / -${deletions})`
+  `- **Auto review:** ${review}`,
+  `- **Risk factors:**${reasons.length > 0 ? '' : ' none detected'}`,
+  ...reasons.map((reason) => `  - ${reason}`),
+  `- **Changed files:** ${files.length} (+${additions} / -${deletions})`
 ].join('\n');
 
 const comments = await request(`/issues/${number}/comments?per_page=100`);
