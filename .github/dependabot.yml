@@ -1,25 +1,20 @@
 version: 2
+
+multi-ecosystem-groups:
+  all-dependencies:
+    schedule:
+      interval: weekly
+    labels: ["dependencies"]
+
+# All npm directories + GitHub Actions are consolidated into a single PR.
+# Auto-merge still waits for CI and only applies when the group has no major bumps.
 updates:
   - package-ecosystem: npm
-    directory: "/"
-    schedule:
-      interval: weekly
-    labels: ["dependencies"]
-
-  - package-ecosystem: npm
-    directory: "/backend"
-    schedule:
-      interval: weekly
-    labels: ["dependencies"]
-
-  - package-ecosystem: npm
-    directory: "/frontend"
-    schedule:
-      interval: weekly
-    labels: ["dependencies"]
+    directories: ["/", "/backend", "/frontend"]
+    patterns: ["*"]
+    multi-ecosystem-group: all-dependencies
 
   - package-ecosystem: github-actions
     directory: "/"
-    schedule:
-      interval: weekly
-    labels: ["dependencies", "github-actions"]
+    patterns: ["*"]
+    multi-ecosystem-group: all-dependencies
