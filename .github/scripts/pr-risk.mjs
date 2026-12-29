@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-const number = event.pull_request?.number;
+const number = Number(event.pull_request?.number ?? event.inputs?.pr_number);
 const owner = 'TerenceCLZhang';
 
 if (!token || !repo || !number) {
