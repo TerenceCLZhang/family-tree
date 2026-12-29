@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-const number = event.pull_request?.number;
+const number = Number(event.pull_request?.number ?? event.inputs?.pr_number);
 const owner = 'TerenceCLZhang';
 
 if (!token || !repo || !number) {
@@ -132,10 +132,11 @@ const body = [
   `- **Changed files:** ${files.length} (+${additions} / -${deletions})`
 ].join('\n');
 
+// On every PR change, remove previous triage comments and post a fresh one.
 const comments = await request(`/issues/${number}/comments?per_page=100`);
-const existingComment = comments.find((comment) => comment.body?.includes(marker));
-if (existingComment) {
-  await request(`/issues/comments/${existingComment.id}`, { method: 'PATCH', body: JSON.stringify({ body }) });
-} else {
-  await request(`/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+for (const comment of comments) {
+  if (comment.body?.includes(marker)) {
+    await request(`/issues/comments/${comment.id}`, { method: 'DELETE' });
+  }
 }
+await request(`/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
