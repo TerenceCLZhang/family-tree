@@ -16,10 +16,13 @@ Run from the project root.
 | Dev (API 8080 + Vite 5173) | `npm run dev` |
 | Build both | `npm run build` |
 | Production server (8080) | `npm start` |
+| Typecheck | `npm run typecheck` |
+| Lint | `npm run lint` |
+| Tests | `npm test` |
 | Backend only | `npm run dev --prefix backend` / `npm run build --prefix backend` |
 | Frontend only | `npm run dev --prefix frontend` / `npm run build --prefix frontend` |
 
-There is no test suite or linter; verify changes with `npm run build` (runs `tsc` for both packages).
+Jest tests live in `backend/tests/` (API integration via supertest) and `frontend/tests/` (timeline and tree layout utils). ESLint uses the root `eslint.config.mjs` (flat config, TS recommended rules). `.github/workflows/ci.yml` runs install, typecheck, lint, tests, and build on pushes/PRs; `.github/CODEOWNERS` assigns `* @TerenceCLZhang`.
 
 ## Structure
 
@@ -45,7 +48,7 @@ There is no test suite or linter; verify changes with `npm run build` (runs `tsc
 
 ## Architecture notes
 
-- No database or ORM: `loadData()` uses `fs.readFileSync`, `saveData()` writes the JSON file. Tests that call the API mutate `data/family.json` and can create photo files; restore `{ "people": [] }` and leave no test photos in `data/photos/` when done.
+- No database or ORM: `loadData()` uses `fs.readFileSync`, `saveData()` writes the JSON file. `DATA_PATH` and `PHOTOS_DIR` can be redirected with `FAMILY_DATA_PATH` and `FAMILY_PHOTOS_DIR` so API tests use a temporary directory and never touch `data/family.json` or `data/photos/`.
 - Person fields: `displayName` (required) and `dateOfBirth` (required), `firstName`, `middleName`, `lastName`, `description`, `photoUrl`, `dateOfDeath` (`YYYY-MM-DD` or empty), and relationship arrays `parentIds`, `spouseIds`, `childrenIds`.
 - `photoUrl` must be empty, an `http(s)` URL, or a site-relative path such as `/api/photos/<file>`; data URLs are rejected in `photoUrl` (use `POST /api/photos` first). Replacing or deleting a person removes the old uploaded file only if no other person still references it.
 - Display name and date of birth are required on create and cannot be cleared on update; date of death cannot be before date of birth; relationships reject self-links, unknown ids, parent/spouse/child conflicts, and parent cycles.

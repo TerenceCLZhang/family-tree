@@ -60,4 +60,6 @@ npm run build
 npm start
 ```
 
-The backend listens on `PORT` (default `8080`). `npm run build` runs TypeScript checks for both packages. See `AGENTS.md` for the detailed file map and UI verification checklist.
+The backend listens on `PORT` (default `8080`). `npm run build` runs TypeScript checks for both packages.
+
+Checks: `npm run typecheck`, `npm run lint`, and `npm test` (Jest: backend API validation/relationships/photos and frontend timeline/tree layout). GitHub Actions runs all of these plus the build on pushes to `main` and pull requests. See `AGENTS.md` for the detailed file map and UI verification checklist.

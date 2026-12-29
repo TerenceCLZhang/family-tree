@@ -3,8 +3,12 @@ import path from 'path';
 import type { FamilyData, Person } from './types';
 
 export const ROOT = path.resolve(__dirname, '..', '..');
-export const DATA_PATH = path.join(ROOT, 'data', 'family.json');
-export const PHOTOS_DIR = path.join(ROOT, 'data', 'photos');
+export const DATA_PATH = process.env.FAMILY_DATA_PATH
+  ? path.resolve(process.env.FAMILY_DATA_PATH)
+  : path.join(ROOT, 'data', 'family.json');
+export const PHOTOS_DIR = process.env.FAMILY_PHOTOS_DIR
+  ? path.resolve(process.env.FAMILY_PHOTOS_DIR)
+  : path.join(ROOT, 'data', 'photos');
 export const FRONTEND_DIST = path.join(ROOT, 'frontend', 'dist');
 
 function uniqueStrings(value: unknown): string[] {
