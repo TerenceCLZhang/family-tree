@@ -22,7 +22,7 @@ Run from the project root.
 | Backend only | `npm run dev --prefix backend` / `npm run build --prefix backend` |
 | Frontend only | `npm run dev --prefix frontend` / `npm run build --prefix frontend` |
 
-Jest tests live in `backend/tests/` (API integration via supertest) and `frontend/tests/` (timeline and tree layout utils). ESLint uses the root `eslint.config.mjs` (flat config, TS recommended rules). `.github/workflows/ci.yml` runs install, typecheck, lint, tests, and build on pushes/PRs; `.github/CODEOWNERS` assigns `* @TerenceCLZhang`.
+Jest tests live in `backend/tests/` (API integration via supertest) and `frontend/tests/` (timeline and tree layout utils). ESLint uses the root `eslint.config.mjs` (flat config, TS recommended rules). `.github/workflows/ci.yml` runs install, typecheck, lint, tests, and build on pushes/PRs; `.github/CODEOWNERS` assigns `* @TerenceCLZhang`. `main` has branch protection: PR-only (enforced for admins), required `verify` check with strict up-to-date branches, no force pushes or deletions.
 
 ## Structure
 
