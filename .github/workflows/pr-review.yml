@@ -1,0 +1,36 @@
+name: PR auto reviewer and risk score
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-triage-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # CODEOWNERS also requests review on GitHub; this ensures Dependabot/fork PRs get it too.
+      # Skip when the owner opened the PR because GitHub disallows self-review requests.
+      - name: Request code owner review
+        if: github.event.pull_request.user.login != 'TerenceCLZhang' && !github.event.pull_request.draft
+        run: gh pr edit "$PR_URL" --add-reviewer TerenceCLZhang
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Score PR risk
+        run: node .github/scripts/pr-risk.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
