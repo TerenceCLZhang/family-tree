@@ -62,4 +62,4 @@ npm start
 
 The backend listens on `PORT` (default `8080`). `npm run build` runs TypeScript checks for both packages.
 
-Checks: `npm run typecheck`, `npm run lint`, and `npm test` (Jest: backend API validation/relationships/photos and frontend timeline/tree layout). GitHub Actions runs all of these plus the build on pushes to `main` and pull requests. See `AGENTS.md` for the detailed file map and UI verification checklist.
+Checks: `npm run typecheck`, `npm run lint`, and `npm test` (Jest: backend API validation/relationships/photos and frontend timeline/tree layout). GitHub Actions runs all of these plus the build on pull requests. `main` is protected: changes must go through a pull request and the `verify` CI check must pass with an up-to-date branch before merging. See `AGENTS.md` for the detailed file map and UI verification checklist.
