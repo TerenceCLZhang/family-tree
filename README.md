@@ -1,49 +1,48 @@
 # Family Tree
 
-A family tree app for building your own family records. People are stored in `data/family.json` and managed through the API and the web UI: list, search, view, add, edit, delete, and link parents, spouses, and children. The UI has two tabs: **Tree**, a zoomable family tree laid out by generation with spouse and parent/child connectors, and **Directory**, a searchable card grid of all people. Photos are optional and only shown in Directory/detail when a person has one; Tree nodes show a neutral dummy portrait and birth–death years.
+A local family tree manager built with React, Tailwind CSS, and an Express API. People live in `data/family.json` and start empty (`{ "people": [] }`). No database or external services are required.
 
-Each person has a unique link at `/person/:id` that opens their record directly, and the detail view includes an automatic timeline built from their birth, children's births, spouses' deaths, and death, shown below the Details card.
+## What you can do
 
-## Structure
+- **Tree view** — people laid out by generation, couples side by side, with parent/child connectors. Drag anywhere to pan, scroll or pinch to zoom toward the cursor (20%–150%), use `−` / `+` / `Fit` / `Reset`, and search to highlight matches.
+- **Directory view** — searchable card grid of all people.
+- **Person pages** — every person has a unique link at `/person/:id`; direct links, reloads, and browser back/forward open their details. The detail view includes an optional photo, About, Family links, Details, and an automatic chronological **Timeline** (birth, children's births, spouses' deaths, death, with ages; family events link to that person).
+- **Add, edit, and connect** — add people with the form; edit relationships in the edit modal by linking existing people or creating new parents, spouses, and children inline. Relationships stay in sync in both directions, and deleting a person cleans up everyone else's links.
+- **Photos** — optional. Upload an image (resized in the browser, PNG/JPEG/WebP/GIF, max 5 MB) or paste an image URL under **Advanced** when adding/editing. Directory, detail, form, and relation views show a photo only when one is set; tree nodes use a neutral silhouette when no photo is set or an image fails to load.
 
-- `backend/` — TypeScript API built with Node.js and Express
-- `data/family.json` — Local data store (starts empty; managed through the API and UI)
-- `frontend/` — React, TypeScript, and Tailwind CSS interface built with Vite (Tree and Directory views)
-- `data/photos/` — Uploaded person photos (created on first upload)
+## Data model
 
-## Person fields
+`data/family.json` is read fresh on each API request and rewritten after mutations. Uploaded photos are stored in `data/photos/` (gitignored) and removed when no person references them.
 
-- `displayName`, `firstName`, `middleName`, `lastName`
-- `description`
-- `photoUrl` — an uploaded photo URL (`/api/photos/...`) or an external `http(s)` image URL; empty if none
-- `dateOfBirth` (required), `dateOfDeath` (optional) — `YYYY-MM-DD`
-- `parentIds`, `spouseIds`, `childrenIds` — person ids; relationships are kept in sync in both directions
+| Field | Notes |
+| --- | --- |
+| `displayName` | Required, max 120 characters |
+| `dateOfBirth` | Required, `YYYY-MM-DD` |
+| `dateOfDeath` | Optional `YYYY-MM-DD`; cannot be before `dateOfBirth` |
+| `firstName`, `middleName`, `lastName` | Optional, max 80 characters each |
+| `description` | Optional, max 5000 characters |
+| `photoUrl` | Empty, `http(s)` URL, or site-relative path such as `/api/photos/<file>`; data URLs are rejected (upload via `POST /api/photos` first) |
+| `parentIds`, `spouseIds`, `childrenIds` | Arrays of person ids; kept in sync in both directions |
 
-In the UI, **Add person** collects basic details; **Edit** adds a Relationships section where you can link existing people or create new parents, spouses, and children inline before saving.
+Dates must be valid calendar dates. Relationships cannot self-reference, target unknown ids, combine conflicting roles (parent/spouse/child), or create a parent/child cycle.
 
-## API Endpoints
+## API
 
-- `GET /api/health` — Server status
-- `GET /api/family` — Full dataset (`{ people }`)
-- `GET /api/people?q=...` — List or search people by name/description
-- `GET /api/people/:id` — One person with resolved `parents`, `spouses`, `children`, and `siblings`
-- `POST /api/people` — Create a person; accepts the fields above, including optional `parentIds`, `spouseIds`, `childrenIds`
-- `PUT /api/people/:id` (or `PATCH`) — Edit a person; send any subset of fields, relationship arrays replace the current list
-- `DELETE /api/people/:id` — Delete a person and remove them from everyone else's relationships
-- `POST /api/photos` — Upload a photo as `{ dataUrl }` (base64 PNG, JPEG, WebP, or GIF, max 5 MB); responds `{ url }`
-- `GET /api/photos/:filename` — Serves uploaded photos; files are removed when no person references them
-
-Example:
-
-```bash
-curl -X POST http://localhost:8080/api/people \
-  -H "Content-Type: application/json" \
-  -d "{\"displayName\":\"Alice Parent\",\"firstName\":\"Alice\",\"lastName\":\"Parent\",\"dateOfBirth\":\"1950-05-01\",\"description\":\"Family historian.\"}"
-```
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/health` | Status and `peopleCount` |
+| `GET` | `/api/family` | Full `{ people }` dataset |
+| `GET` | `/api/people?q=...` | `{ count, people }`; `q` searches names and description |
+| `GET` | `/api/people/:id` | `{ person, parents, spouses, children, siblings }` (siblings share at least one parent) |
+| `POST` | `/api/people` | Create a person (201); accepts any fields above, including relationship arrays |
+| `PUT` / `PATCH` | `/api/people/:id` | Partial update; a supplied relationship array replaces that list, an omitted one is unchanged |
+| `DELETE` | `/api/people/:id` | Delete a person and remove reciprocal relationships |
+| `POST` | `/api/photos` | Upload `{ dataUrl }` (base64 image data URL) → `{ url }` |
+| `GET` | `/api/photos/:filename` | Serve an uploaded photo |
 
 ## Running
 
-From the project root:
+Requires Node.js 18+ and npm.
 
 ```bash
 npm install
@@ -52,11 +51,13 @@ npm install --prefix frontend
 npm run dev
 ```
 
-Or build and run the production server on `http://localhost:8080`:
+`npm run dev` starts the Express API on port 8080 and the Vite dev server on `http://localhost:5173` (with `/api` proxied to Express).
+
+To build and serve everything from one server on `http://localhost:8080` (including direct `/person/:id` links):
 
 ```bash
 npm run build
 npm start
 ```
 
-`npm run dev` starts the Express API on port 8080 and the Vite dev server on port 5173, with `/api` proxied to Express. `npm start` serves the built frontend and the API together on port 8080.
+The backend listens on `PORT` (default `8080`). `npm run build` runs TypeScript checks for both packages. See `AGENTS.md` for the detailed file map and UI verification checklist.
